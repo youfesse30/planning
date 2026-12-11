@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d62300">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mes heures">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Mes heures & ma paie</title>
+<meta name="claude:search" content="Application mobile de pointage, de planning d’équipe lisible (import du PDF du planning employés, vue par jour ou par personne), de planning et de suivi de paie, avec plusieurs rappels de début et de fin de service, des horaires Open/Close/Swing pour leaders et managers, et plusieurs tranches horaires par jour. Un gros bouton permet de pointer et dépointer, les heures du mois sont calculées avec majorations (nuit, dimanche, jours fériés, heures supplémentaires), selon son contrat (temps partiel ou plein, taux horaire, restauration rapide), puis le salaire est estimé et comparé aux fiches de paie importées en PDF.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--ac:#2563eb;--bd:#e5e7eb;--ok:#16a34a;--ko:#dc2626;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b2027;--tx:#eef1f5;--mu:#9aa3af;--ac:#60a5fa;--bd:#2c333c;--ok:#4ade80;--ko:#f87171}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1b2027;--tx:#eef1f5;--mu:#9aa3af;--ac:#60a5fa;--bd:#2c333c;--ok:#4ade80;--ko:#f87171}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom,0px))}
+h1{font-size:1.2rem;margin:0 0 12px}
+.ban{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--ko);color:#fff;border-radius:12px;padding:12px;margin-bottom:10px;font-weight:600}
+textarea{font:inherit;font-size:16px;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%;min-height:90px;margin-top:8px}
+select{min-height:44px}
+nav{overflow-x:auto}nav button{flex:0 0 auto;min-width:64px;padding:6px 8px}
+.wel{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;padding:20px}.wel .card{width:100%;max-width:520px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:.6rem;padding:6px 0;min-height:52px;border-radius:10px}
+nav button b{display:block;font-size:1.3rem;font-weight:400}
+nav button.on{color:var(--ac);background:var(--bg)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+input,select{font:inherit;font-size:16px;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%;min-width:0;min-height:44px}
+label{font-size:.75rem;color:var(--mu);display:block;margin-bottom:2px}
+.big{font-size:1.8rem;font-weight:700}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.mu{color:var(--mu);font-size:.85rem}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;width:100%;margin-top:10px;min-height:48px}
+.btn.s{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.clk{text-align:center}
+.clk .t{font-size:2.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.pb{width:min(70vw,250px);height:min(70vw,250px);border-radius:50%;border:0;background:var(--ok);color:#fff;font:inherit;font-size:1.4rem;font-weight:700;margin:16px auto;display:block;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.pb.out{background:var(--ko)}
+.pb:active{transform:scale(.96)}
+.day{border-bottom:1px solid var(--bd);padding:10px 0}
+.day:last-child{border:0}
+.day.we .dh{opacity:.6}
+.day.td{background:color-mix(in srgb,var(--ac) 10%,transparent);border-radius:10px;padding:10px}
+.dh{display:flex;justify-content:space-between;margin-bottom:6px;font-weight:600}
+.bar{height:10px;background:var(--bd);border-radius:6px;overflow:hidden;margin:4px 0 12px}
+.bar i{display:block;height:100%;background:var(--ac)}
+.ok{color:var(--ok)}.ko{color:var(--ko)}
+.sl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sl button{background:none;border:0;color:var(--ko);font-size:1.3rem;min-width:44px;min-height:44px}
+.hide{display:none}
+.tag{display:inline-block;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:3px 8px;font-size:.8rem;margin:2px 4px 2px 0}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5ebdc;--card:#fff;--tx:#502314;--mu:#8a6a5a;--ac:#d62300;--bd:#ead9c2;--ok:#2e7d32;--ko:#d62300;--or:#ff8732}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#26140d;--card:#38211a;--tx:#f5ebdc;--mu:#c9ae98;--ac:#ff5a3c;--bd:#54372b;--ok:#6fcf73;--ko:#ff7a62;--or:#ff9a4d}}
+:root[data-theme="dark"]{--bg:#26140d;--card:#38211a;--tx:#f5ebdc;--mu:#c9ae98;--ac:#ff5a3c;--bd:#54372b;--ok:#6fcf73;--ko:#ff7a62;--or:#ff9a4d}
+html{background:var(--ac)}body{min-height:100vh}
+h1,.btn,nav button,.big,.pb,.dh,.clk .t,b{font-family:Fredoka,system-ui,-apple-system,sans-serif}
+h1{font-size:1.5rem;font-weight:700;background:var(--ac);color:#fff;margin:-14px -14px 16px;padding:20px 18px 22px;border-radius:0 0 26px 26px}
+.card{border:0;border-radius:20px;box-shadow:0 2px 0 var(--bd),0 6px 16px rgba(80,35,20,.08);overflow:hidden}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2>*,.g3>*{min-width:0}
+input,select,textarea{max-width:100%;border:2px solid var(--bd);border-radius:12px;background:var(--bg)}
+input[type=time],input[type=month],input[type=date],input[type=number]{-webkit-appearance:none;appearance:none;min-width:0;width:100%;display:block;height:46px;padding:0 8px;text-align:left}
+input[type=file]{height:auto;padding:10px;font-size:14px}
+.big{font-size:1.5rem;overflow-wrap:anywhere}
+.btn{border-radius:999px;font-weight:600}
+.btn.s{background:transparent;border:2px solid var(--tx);color:var(--tx)}
+.pb{background:var(--or);color:#502314;font-weight:700;box-shadow:0 8px 0 rgba(80,35,20,.25)}
+.pb.out{background:var(--ac);color:#fff}
+nav{background:var(--card);border-top:0;box-shadow:0 -4px 16px rgba(80,35,20,.12)}
+nav button b{display:none}
+nav button{font-size:.85rem;font-weight:600;min-height:48px;color:var(--mu)}
+nav button.on{background:none;color:var(--ac);box-shadow:inset 0 -3px 0 var(--ac);border-radius:0}
+.tag{border:0;font-weight:600}
+.day.td{background:color-mix(in srgb,var(--or) 18%,transparent)}
+.ban{background:var(--ac)}
+.help{display:none}
+html,body{overflow-x:hidden}
+body{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,.btn,nav button,.big,.pb,.dh,.clk .t,b,label{font-family:"Baloo 2",Nunito,system-ui,sans-serif}
+h1{text-align:center;text-transform:uppercase;letter-spacing:.04em;font-weight:800;line-height:1.1}
+.card,.day,.mu,.ban,#maj{text-align:center}
+.card>b:first-child{display:block;font-size:1.15rem;margin-bottom:6px;text-transform:uppercase;letter-spacing:.02em}
+label{text-align:center;font-size:.8rem;font-weight:600;color:var(--mu);margin-bottom:4px}
+.g3 label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g2,.g3{align-items:end}
+input,select{text-align:center;text-align-last:center;height:46px}
+input::placeholder{text-align:center}
+textarea{text-align:left}
+input[type=time],input[type=month],input[type=date]{text-align:center}
+input::-webkit-date-and-time-value{text-align:center;margin:0 auto;min-height:1.2em}
+input::-webkit-datetime-edit{padding:0}
+input[type=number]{-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=file]{text-align:center}
+input[type=file]::file-selector-button{background:var(--ac);color:#fff;border:0;border-radius:999px;padding:8px 14px;margin-right:8px;font:inherit;font-weight:700}
+.dh{justify-content:center;align-items:center;gap:14px}
+.sl:has(button)::before{content:'';flex:0 0 44px}
+.sl:has(button)>div,.sl:has(button)>span{flex:1;text-align:center}
+nav{justify-content:flex-start}
+nav button{display:flex;align-items:center;justify-content:center;min-width:80px;text-align:center}
+</style>
+</head>
+<body>
+<div id="wel" class="wel hide"><div class="card"><b style="font-size:1.2rem">Bienvenue</b><div class="mu" style="margin:6px 0 10px">Quel est ton poste chez Burger King ? Je m’adapte : créneaux libres pour un équipier, Open / Close / Swing pour un leader ou un manager.</div><button class="btn" onclick="pick('equipier')">Équipier</button><button class="btn" onclick="pick('leader')">Leader</button><button class="btn" onclick="pick('manager')">Manager</button></div></div>
+<main>
+<h1>Mon pointage</h1>
+<div id="ban" class="ban hide" onclick="this.classList.add('hide')"></div>
+
+<section id="p0">
+<div class="card clk">
+<div class="mu" id="date"></div>
+<div class="t" id="clock">--:--:--</div>
+<div id="state" class="mu">Pas de pointage en cours</div>
+<button class="pb" id="pb" onclick="punch()">POINTER</button>
+<div id="pauseBox"><label>Pause prise (minutes)</label><input type="number" inputmode="numeric" min="0" id="pp" placeholder="0"></div>
+<button class="btn s hide" id="cancel" onclick="cancelPunch()">Annuler ce pointage</button>
+<div class="mu" id="pmsg" style="margin-top:8px"></div>
+</div>
+<div class="card"><b>Aujourd’hui</b><div class="mu" id="today">—</div></div>
+</section>
+
+<section id="p1" class="hide">
+<div class="card">
+<label>Mois</label><input type="month" id="mois">
+<div class="g2" style="margin-top:10px">
+<div><label>Total du mois</label><div class="big" id="tot">0h00</div></div>
+<div><label>Jours travaillés</label><div class="big" id="nj">0</div></div>
+</div>
+<div id="maj" style="margin-top:8px"></div>
+</div>
+<div class="card" id="jours"></div>
+</section>
+
+<section id="p2" class="hide">
+<div class="card">
+<b>Ajouter une fiche de paie</b>
+<input type="file" id="pdf" accept="application/pdf" style="margin-top:8px">
+<div class="mu" id="pdfmsg">Importe un PDF : je tente de lire heures, brut et net. Vérifie toujours les valeurs.</div>
+<div class="g2" style="margin-top:10px">
+<div><label>Mois</label><input type="month" id="f_m"></div>
+<div><label>Heures payées</label><input type="number" inputmode="decimal" step="0.01" id="f_h"></div>
+<div><label>Brut (€)</label><input type="number" inputmode="decimal" step="0.01" id="f_b"></div>
+<div><label>Net à payer (€)</label><input type="number" inputmode="decimal" step="0.01" id="f_n"></div>
+</div>
+<button class="btn" onclick="addFiche()">Enregistrer la fiche</button>
+</div>
+<div id="fiches"></div>
+</section>
+
+<section id="p3" class="hide">
+<div class="card">
+<label>Mois estimé</label><input type="month" id="mois2">
+<div class="g2" style="margin-top:10px">
+<div><label>Heures saisies</label><div class="big" id="e_h">0h</div></div>
+<div><label>Net estimé</label><div class="big" id="e_n">—</div></div>
+</div>
+<div class="mu" id="e_info"></div>
+</div>
+<div class="card">
+<b>Réglages majorations</b>
+<div class="mu">Valeurs par défaut indicatives (restauration rapide, IDCC 1501). Vérifie-les avec ton contrat, ton employeur et ton bulletin : certaines entreprises font mieux.</div>
+<div class="g2" style="margin-top:8px">
+<div><label>Nuit dès (h)</label><input type="number" inputmode="numeric" id="c_ns"></div>
+<div><label>Nuit jusqu’à (h)</label><input type="number" inputmode="numeric" id="c_ne"></div><div><label>Majoration nuit (%)</label><input type="number" inputmode="decimal" id="c_nuit"></div>
+<div><label>Dimanche (%)</label><input type="number" inputmode="decimal" id="c_dim"></div>
+<div><label>1er mai (%)</label><input type="number" inputmode="decimal" id="c_fer"></div><div><label>Autres fériés (%)</label><input type="number" inputmode="decimal" id="c_ferO"></div>
+<div><label>Sup. temps plein, 1er palier (%)</label><input type="number" inputmode="decimal" id="c_h25"></div>
+<div><label>Sup. temps plein, 2e palier (%)</label><input type="number" inputmode="decimal" id="c_h50"></div><div><label>Compl. temps partiel, 1ers 10 % (%)</label><input type="number" inputmode="decimal" id="c_c1"></div><div><label>Compl. temps partiel, au-delà (%)</label><input type="number" inputmode="decimal" id="c_c2"></div>
+</div>
+</div>
+<div class="card"><b>Comparaison</b><div id="cmp" style="margin-top:8px"></div></div>
+</section>
+<section id="p6" class="hide"></section>
+<section id="p5" class="hide">
+<div class="card hide" id="lcard"><b>Planning du mois</b>
+<div class="mu">Choisis Open, Close, Swing ou Repos pour chaque jour. Ajoute un renfort si on t’appelle en plus. Les horaires de chaque type se règlent dans Profil.</div>
+<label style="margin-top:8px">Mois</label><input type="month" id="pm" onchange="lgrid()">
+<div class="g2" style="margin-top:8px"><div><label>Remplir les jours vides avec</label><select id="pm_t"><option value="O">Open</option><option value="C">Close</option><option value="S">Swing</option></select></div><div><label>&nbsp;</label><button class="btn s" style="margin:0" onclick="fillM()">Remplir</button></div></div>
+<div id="lgrid" style="margin-top:10px"></div></div>
+<div class="card" id="icard"><b>Mon planning</b>
+<div class="mu">Importe le PDF de ton emploi du temps ou colle le texte reçu. Chaque ligne doit contenir une date (12/01 ou 12 janvier) et deux heures (9h-17h30). Pour une photo, copie le texte avec la reconnaissance de texte de ton téléphone puis colle-le ici.</div>
+<input id="pl_n" placeholder="Ton prénom (ignore les autres employés du planning)" style="margin-top:8px">
+<input type="file" id="pl_f" accept="application/pdf" style="margin-top:8px">
+<textarea id="pl_t" placeholder="Lun 12/01 : 9h-17h30&#10;Mer 14/01 : 18h-23h"></textarea>
+<button class="btn" onclick="doPlan()">Lire le planning</button>
+<div class="mu" id="pl_msg"></div></div>
+<div class="card"><b>Services à venir</b><div id="plist" style="margin-top:6px"></div>
+<button class="btn s" onclick="copyPlan()">Copier dans mes heures (jours vides)</button></div>
+<div class="card" id="rcard"><b>Mes rappels</b>
+<div class="mu">Ajoute autant de rappels que tu veux. Ils sonnent tant que l’appli est ouverte ; pour être alerté même téléphone verrouillé, exporte vers ton calendrier.</div>
+<div id="rlist" style="margin-top:6px"></div>
+<div class="g2" style="margin-top:8px">
+<div><label>Quand</label><select id="r_ref"><option value="start">Avant le début</option><option value="end">Avant la fin</option><option value="after">Après la fin (si pas dépointé)</option></select></div>
+<div><label>Minutes</label><input type="number" inputmode="numeric" id="r_min" placeholder="15"></div></div>
+<div style="margin-top:8px"><label>Message perso (facultatif)</label><input id="r_txt" placeholder="Ex : prendre ma tenue"></div>
+<button class="btn" onclick="addR()">Ajouter ce rappel</button>
+<button class="btn s" onclick="askNotif()">Activer les notifications</button>
+<button class="btn s" onclick="ics()">Exporter vers mon calendrier (.ics)</button>
+<div class="mu" id="r_msg"></div></div>
+</section>
+<section id="p4" class="hide">
+<div class="card"><b>Mon poste (Burger King)</b><select id="g_sel" onchange="setGrade(this.value)" style="margin-top:8px"><option value="equipier">Équipier</option><option value="leader">Leader</option><option value="manager">Manager</option></select><div class="mu" id="gnote" style="margin-top:6px"></div></div>
+<div class="card hide" id="tcard"><b>Mes horaires Open / Close / Swing</b><div class="mu">Indique tes horaires habituels et ta pause. Tu pourras corriger la pause réelle au moment de dépointer.</div><div id="tfields"></div></div>
+<div class="card"><b>Sauvegarde</b><div class="mu">Exporte tes données avant de changer de téléphone ou de lien, puis restaure-les.</div><button class="btn s" onclick="exportData()">Exporter mes données</button><label style="margin-top:10px">Restaurer un fichier</label><input type="file" accept="application/json" onchange="importData(this)"><div class="mu" id="bk"></div></div>
+<div class="card"><b>Mon contrat</b>
+<div class="mu">Chaque mois utilise le dernier contrat commencé. Ajoute-en un nouveau quand tu changes d’heures (vacances, examens…).</div>
+<div class="g2" style="margin-top:10px">
+<div><label>À partir du mois</label><input type="month" id="k_m"></div>
+<div><label>Type</label><select id="k_t"><option value="partiel">Temps partiel</option><option value="plein">Temps plein (35 h)</option></select></div>
+<div><label>Heures / semaine</label><input type="number" inputmode="decimal" step="0.5" id="k_w" placeholder="30"></div>
+<div><label>Taux horaire brut (€)</label><input type="number" inputmode="decimal" step="0.01" id="k_r"></div></div>
+<button class="btn" onclick="addC()">Enregistrer ce contrat</button><div class="mu" id="kmsg"></div></div>
+<div id="contrats"></div>
+<div class="card"><b>Pour mes amis</b><div class="mu">Chacun renseigne son propre contrat et ses réglages. Les données restent sur le téléphone de chaque personne et ne sont jamais partagées entre vous.</div></div>
+</section>
+</main>
+
+<nav>
+<button id="t0" class="on" onclick="tab(0)"><b>🕒</b>Pointage</button>
+<button id="t1" onclick="tab(1)"><b>📅</b>Heures</button>
+<button id="t5" onclick="tab(5)"><b>📋</b>Planning</button>
+<button id="t6" onclick="tab(6)"><b>🔔</b>Rappels</button>
+<button id="t2" onclick="tab(2)"><b>🧾</b>Fiches</button>
+<button id="t3" onclick="tab(3)"><b>💶</b>Estimation</button>
+<button id="t4" onclick="tab(4)"><b>👤</b>Profil</button>
+</nav>
+<script>document.querySelectorAll('.mu:not([id])').forEach(e=>e.classList.add('help'))</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const DC={nuit:10,ns:2,ne:6,dim:0,fer:100,ferO:0,h25:25,h50:50,c1:10,c2:25};let S={days:{},fiches:[],punch:null,contracts:[],plan:{},fired:{},rem:[{ref:'start',min:30},{ref:'start',min:10},{ref:'end',min:10}],cfg:{...DC}};
+try{const L=JSON.parse(localStorage.getItem('mh')||'{}');S=Object.assign(S,L);S.cfg=Object.assign({},DC,L.cfg||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('mh',JSON.stringify(S))}catch(e){}};
+const p2=n=>String(n).padStart(2,'0');
+const ym=d=>d.getFullYear()+'-'+p2(d.getMonth()+1);
+const dkey=d=>ym(d)+'-'+p2(d.getDate());
+const hm=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+const cur=ym(new Date());
+['mois','mois2','f_m','k_m'].forEach(i=>$(i).value=cur);
+const JN=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const hh=m=>Math.floor(m/60)+'h'+p2(Math.round(m%60));
+function span(d){if(!d||!d.s||!d.e)return 0;const[a,b]=d.s.split(':'),[c,e]=d.e.split(':');let m=(+c*60+ +e)-(+a*60+ +b);if(m<0)m+=1440;return m}
+function mins(d){const s=span(d);return s?Math.max(0,s-(+d.p||0)):0}
+function monthMins(mo){return Object.entries(S.days).filter(([k])=>k.startsWith(mo)).reduce((t,[,d])=>t+mins(d),0)}
+
+/* Pointage */
+function punch(){
+ const now=new Date();
+ if(!S.punch){S.punch={t:now.getTime()};$('pmsg').textContent='Arrivée pointée à '+hm(now)+'.'}
+ else{const st=new Date(S.punch.t);const k=dkey(st);const had=S.days[k]&&S.days[k].s;
+  S.days[k]={s:hm(st),e:hm(now),p:+$('pp').value||0};S.punch=null;$('pp').value='';
+  $('pmsg').textContent='Départ pointé à '+hm(now)+(had?' (remplace le créneau déjà saisi ce jour-là).':'.')}
+ save();ui();render();
+}
+function cancelPunch(){S.punch=null;save();$('pmsg').textContent='Pointage annulé.';ui()}
+function ui(){
+ const on=!!S.punch,b=$('pb');
+ b.textContent=on?'DÉPOINTER':'POINTER';b.classList.toggle('out',on);
+ $('cancel').classList.toggle('hide',!on);$('pauseBox').classList.toggle('hide',!on);
+ const k=dkey(new Date()),d=S.days[k];
+ $('today').textContent=on?'En cours depuis '+hm(new Date(S.punch.t)):(d&&d.s?`${d.s} → ${d.e}, pause ${d.p||0} min : ${hh(mins(d))}`:'Aucun horaire enregistré.');const pl=S.plan[k];if(pl)$('today').textContent+=' · Prévu : '+pl.s+' → '+pl.e;
+}
+function tick(){const n=new Date();$('clock').textContent=n.toLocaleTimeString('fr-FR');$('date').textContent=n.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+ if(S.punch){const m=Math.floor((n-S.punch.t)/60000);$('state').textContent='Au travail depuis '+hh(m)}else $('state').textContent='Pas de pointage en cours'}
+setInterval(tick,1000);
+
+/* Jours fériés FR */
+const FC={};
+function feries(y){if(FC[y])return FC[y];const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;
+ const E=new Date(y,mo-1,da),add=n=>{const x=new Date(E);x.setDate(x.getDate()+n);return x.getMonth()+'-'+x.getDate()};
+ return FC[y]=new Set(['0-1','4-1','4-8','6-14','7-15','10-1','10-11','11-25',add(1),add(39),add(50)])}
+
+/* Analyse des majorations */
+function analyse(mo){
+ const[y,m]=mo.split('-').map(Number),r={nuit:0,dim:0,fer:0,h25:0,h50:0,c1:0,c2:0,tot:0,pct:0};const wk={};
+ Object.entries(S.days).filter(([k])=>k.startsWith(mo)).forEach(([k,d])=>{
+  const sp=span(d),w=mins(d);if(!w)return;const ratio=w/sp,[sh,sm]=d.s.split(':').map(Number);
+  const st=new Date(y,m-1,+k.slice(8),sh,sm);
+  for(let i=0;i<sp;i++){const t=new Date(st.getTime()+i*60000);let p=0;
+   const H=t.getHours(),na=+S.cfg.ns,nb=+S.cfg.ne;if(S.cfg.nuit>0&&(na>nb?(H>=na||H<nb):(H>=na&&H<nb))){r.nuit+=ratio;p=Math.max(p,S.cfg.nuit)}
+   if(t.getDay()===0&&S.cfg.dim>0){r.dim+=ratio;p=Math.max(p,S.cfg.dim)}
+   const fk=t.getMonth()+'-'+t.getDate();if(feries(t.getFullYear()).has(fk)){const pc=fk==='4-1'?S.cfg.fer:S.cfg.ferO;if(pc>0){r.fer+=ratio;p=Math.max(p,pc)}}
+   r.pct+=p*ratio}
+  r.tot+=w});
+ const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
+  if(c.type==='plein'){r.h25=Math.min(ex,8*52/12*60);r.h50=ex-r.h25;r.pct+=r.h25*S.cfg.h25+r.h50*S.cfg.h50}
+  else{r.c1=Math.min(ex,M*.1);r.c2=ex-r.c1;r.pct+=r.c1*S.cfg.c1+r.c2*S.cfg.c2}}
+ return r}
+function contractFor(mo){const l=S.contracts.filter(c=>c.from<=mo).sort((a,b)=>a.from<b.from?1:-1);return l[0]||S.contracts.slice().sort((a,b)=>a.from<b.from?-1:1)[0]||null}
+
+/* Heures */
+function render(){
+ const mo=$('mois').value;if(!mo)return;
+ const[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate(),tk=dkey(new Date());let h='';
+ for(let i=1;i<=n;i++){
+  const k=mo+'-'+p2(i),dt=new Date(y,m-1,i),d=S.days[k]||{};
+  h+=`<div class="day ${[0,6].includes(dt.getDay())?'we':''} ${k===tk?'td':''}"><div class="dh"><span>${JN[dt.getDay()]} ${i}</span><span id="d${k}">${mins(d)?hh(mins(d)):'–'}</span></div>
+  <div class="g3"><div><label>Début</label><input type="time" value="${d.s||''}" onchange="setD('${k}','s',this.value)"></div>
+  <div><label>Fin</label><input type="time" value="${d.e||''}" onchange="setD('${k}','e',this.value)"></div>
+  <div><label>Pause (min)</label><input type="number" inputmode="numeric" min="0" value="${d.p||''}" placeholder="0" onchange="setD('${k}','p',this.value)"></div></div></div>`}
+ $('jours').innerHTML=h;tot();
+}
+function setD(k,f,v){S.days[k]=S.days[k]||{};S.days[k][f]=v;save();const e=$('d'+k);if(e)e.textContent=mins(S.days[k])?hh(mins(S.days[k])):'–';tot();ui()}
+function tot(){const mo=$('mois').value;$('tot').textContent=hh(monthMins(mo));
+ $('nj').textContent=Object.entries(S.days).filter(([k,d])=>k.startsWith(mo)&&mins(d)>0).length;
+ const a=analyse(mo),t=[['Nuit',a.nuit],['Dimanche',a.dim],['Férié',a.fer],['Sup. +'+S.cfg.h25+'%',a.h25],['Sup. +'+S.cfg.h50+'%',a.h50],['Compl. +'+S.cfg.c1+'%',a.c1],['Compl. +'+S.cfg.c2+'%',a.c2]].filter(x=>x[1]>0);
+ $('maj').innerHTML=t.length?'<div class="mu">À retrouver sur ta fiche :</div>'+t.map(x=>`<span class="tag">${x[0]} ${hh(x[1])}</span>`).join(''):''}
+$('mois').onchange=render;
+
+/* Navigation */
+function tab(i){[0,1,2,3,4,5].forEach(j=>{$('p'+j).classList.toggle('hide',j!==i);$('t'+j).classList.toggle('on',j===i)});
+ window.scrollTo(0,0);if(i==1)render();if(i==2)listF();if(i==3)est();if(i==4)listC();if(i==5){listP();listR()}}
+
+/* Fiches */
+function addFiche(){
+ const f={m:$('f_m').value,h:+$('f_h').value,b:+$('f_b').value,n:+$('f_n').value};
+ if(!f.m||!f.h||!f.n){$('pdfmsg').textContent='Renseigne au moins mois, heures et net.';return}
+ S.fiches=S.fiches.filter(x=>x.m!==f.m);S.fiches.push(f);S.fiches.sort((a,b)=>a.m<b.m?1:-1);save();listF();
+ ['f_h','f_b','f_n'].forEach(i=>$(i).value='')}
+function delF(m){S.fiches=S.fiches.filter(x=>x.m!==m);save();listF()}
+function listF(){$('fiches').innerHTML=S.fiches.map(f=>`<div class="card sl"><div><b>${f.m}</b><div class="mu">${f.h} h · brut ${eur(f.b)} · net ${eur(f.n)}<br>${eur(f.n/f.h)}/h net</div></div><button onclick="delF('${f.m}')">✕</button></div>`).join('')||'<div class="mu">Aucune fiche pour l’instant.</div>'}
+
+/* Estimation */
+const CF=[['ns','c_ns'],['ne','c_ne'],['nuit','c_nuit'],['dim','c_dim'],['fer','c_fer'],['ferO','c_ferO'],['h25','c_h25'],['h50','c_h50'],['c1','c_c1'],['c2','c_c2']];
+CF.forEach(([k,id])=>{$(id).value=S.cfg[k];$(id).onchange=()=>{S.cfg[k]=$(id).value===''?'':+$(id).value;save();est()}});
+function est(){
+ const mo=$('mois2').value,mn=monthMins(mo),h=mn/60;$('e_h').textContent=hh(mn);
+ const fs=S.fiches.filter(f=>f.m!==mo);
+ if(!fs.length&&!(contractFor(mo)&&+contractFor(mo).rate>0)){$('e_n').textContent='—';$('e_info').textContent='Renseigne ton contrat (onglet Contrat) ou ajoute une fiche de paie pour obtenir une estimation.';$('cmp').innerHTML='';return}
+ let en,info;const sb=fs.reduce((t,f)=>t+f.b,0),sn=fs.reduce((t,f)=>t+f.n,0),sh=fs.reduce((t,f)=>t+f.h,0);
+ const ct=contractFor(mo),rate=ct?+ct.rate:0,rt=sb>0?sn/sb:0.78;if(rate>0){const a=analyse(mo),brut=h*rate+a.pct/100/60*rate;en=brut*rt;
+  info=`Brut estimé ${eur(brut)} dont ${eur(a.pct/100/60*rate)} de majorations (calculées sur le mois), converti en net avec un ratio net/brut de ${(rt*100).toFixed(0)} %${sb>0?' (tes fiches)':' (estimation : ajoute une fiche pour l’affiner)'}.`}
+ else{en=h*sn/sh;info=`Basé sur ton net moyen de ${eur(sn/sh)}/h. Renseigne ton contrat dans l’onglet Contrat pour inclure les majorations.`}
+ $('e_n').textContent=eur(en);if(!fs.length){$('e_info').textContent=info+' Estimation indicative.';$('cmp').innerHTML='';return}$('e_info').textContent=info+' Estimation indicative : primes, congés et prélèvement peuvent varier.';
+ const rows=[{m:mo+' (estimé)',n:en,est:1},...fs.map(f=>({m:f.m,n:f.n}))],mx=Math.max(...rows.map(r=>r.n))||1,avg=sn/fs.length,dl=en-avg;
+ $('cmp').innerHTML=`<div class="${dl>=0?'ok':'ko'}">${dl>=0?'+':''}${eur(dl)} vs ta moyenne (${eur(avg)})</div><div style="margin-top:8px"></div>`+
+ rows.map(r=>`<div class="sl"><span>${r.m}</span><b>${eur(r.n)}</b></div><div class="bar"><i style="width:${r.n/mx*100}%;${r.est?'opacity:.6':''}"></i></div>`).join('')}
+$('mois2').onchange=est;
+
+/* Planning */
+const MO=['janv','fevr','mars','avr','mai','juin','juil','aout','sept','oct','nov','dec'];
+function dt(k,s){const[y,m,d]=k.split('-').map(Number),[h,mi]=s.split(':').map(Number);return new Date(y,m-1,d,h,mi)}
+function parsePlan(t){const o={},n=new Date();
+ t.split(/\n+/).forEach(l=>{let d,m,y=0;const a=l.match(/(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?/);
+  if(a){d=+a[1];m=+a[2];if(a[3])y=+a[3]<100?2000+ +a[3]:+a[3]}
+  else{const b=l.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/(\d{1,2})\s*(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)/);if(b){d=+b[1];m=MO.indexOf(b[2])+1}}
+  if(!d||!m||m>12||d>31)return;
+  const tm=[...(a?l.replace(a[0],''):l).matchAll(/(\d{1,2})\s*[hH:]\s*(\d{2})?/g)];if(tm.length<2)return;
+  if(!y){y=n.getFullYear();if(m-1<n.getMonth()-5)y++}
+  const f=x=>p2(+x[1])+':'+p2(+(x[2]||0));o[y+'-'+p2(m)+'-'+p2(d)]={s:f(tm[0]),e:f(tm[1])}});return o}
+async function readPdfText(f){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+ for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();let ly=null;c.items.forEach(x=>{const y=x.transform[5];t+=(ly!==null&&Math.abs(y-ly)>2?'\n':' ')+x.str;ly=y});t+='\n'}return t}
+$('pl_f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('pl_msg').textContent='Lecture du PDF…';
+ try{$('pl_t').value=await readPdfText(f);doPlan()}catch(err){$('pl_msg').textContent='PDF illisible : colle le texte à la main.'}};
+function doPlan(){const p=parsePlan($('pl_t').value),n=Object.keys(p).length;Object.assign(S.plan,p);save();
+ $('pl_msg').textContent=n?n+' service(s) lu(s). Vérifie la liste ci-dessous.':'Aucun horaire reconnu : chaque ligne doit contenir une date (12/01) et deux heures (9h-17h30).';listP()}
+function listP(){const t=dkey(new Date());$('plist').innerHTML=Object.entries(S.plan).filter(([k])=>k>=t).sort().map(([k,p])=>`<div class="sl day"><span>${k.slice(8)}/${k.slice(5,7)} · <b>${p.s} → ${p.e}</b></span><button onclick="delP('${k}')">✕</button></div>`).join('')||'<div class="mu">Aucun service à venir.</div>'}
+function delP(k){delete S.plan[k];save();listP()}
+function copyPlan(){let n=0;Object.entries(S.plan).forEach(([k,p])=>{if(!(S.days[k]&&S.days[k].s)){S.days[k]={s:p.s,e:p.e,p:0};n++}});save();$('pl_msg').textContent=n+' jour(s) copié(s) dans tes heures (pause à 0, à ajuster).';render();ui()}
+/* Rappels */
+const RL={start:'avant le début',end:'avant la fin',after:'après la fin si pas dépointé'};
+function listR(){$('rlist').innerHTML=S.rem.map((r,i)=>`<div class="sl day"><span>${r.min} min ${RL[r.ref]}</span><button onclick="delR(${i})">✕</button></div>`).join('')||'<div class="mu">Aucun rappel.</div>'}
+function addR(){S.rem.push({ref:$('r_ref').value,min:+$('r_min').value||0});save();listR()}
+function delR(i){S.rem.splice(i,1);save();listR()}
+function askNotif(){try{Notification.requestPermission().then(p=>{$('r_msg').textContent=p==='granted'?'Notifications activées.':'Notifications refusées : les rappels s’afficheront dans l’appli.'})}catch(e){$('r_msg').textContent='Notifications non disponibles ici : les rappels s’afficheront dans l’appli.'}}
+function alarm(msg){const b=$('ban');b.textContent=msg;b.classList.remove('hide');
+ try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+ try{if(window.Notification&&Notification.permission==='granted')new Notification('Rappel pointage',{body:msg})}catch(e){}
+ try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>o.stop(),400)}catch(e){}}
+function checkRem(){const n=new Date();[-1,0,1].forEach(o=>{const dd=new Date(n);dd.setDate(n.getDate()+o);const k=dkey(dd),p=S.plan[k];if(!p)return;
+  const st=dt(k,p.s);let en=dt(k,p.e);if(en<=st)en.setDate(en.getDate()+1);
+  S.rem.forEach((r,i)=>{let t,msg;
+   if(r.ref==='start'){if(S.punch)return;t=new Date(st-r.min*60000);msg='Ton service commence à '+p.s+(r.min?' (dans '+r.min+' min)':'')+'. Pense à pointer !'}
+   else if(r.ref==='end'){if(!S.punch)return;t=new Date(en-r.min*60000);msg='Ton service finit à '+p.e+(r.min?' (dans '+r.min+' min)':'')+'. Pense à dépointer !'}
+   else{if(!S.punch)return;t=new Date(+en+r.min*60000);msg='Ton service devait finir à '+p.e+' : tu as oublié de dépointer ?'}
+   const f=k+'|'+i+'|'+r.ref+r.min;if(n>=t&&n-t<3600000&&!S.fired[f]){S.fired[f]=1;save();alarm(msg)}})})}
+function ics(){const f=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00',t=dkey(new Date());
+ const ev=Object.entries(S.plan).filter(([k])=>k>=t).sort().map(([k,p])=>{const st=dt(k,p.s);let en=dt(k,p.e);if(en<=st)en.setDate(en.getDate()+1);
+  const al=S.rem.map(r=>`BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:Rappel travail\nTRIGGER${r.ref==='start'?'':';RELATED=END'}:${r.ref==='after'?'':'-'}PT${r.min}M\nEND:VALARM`).join('\n');
+  return `BEGIN:VEVENT\nUID:${k}@mes-heures\nDTSTAMP:${f(new Date())}\nDTSTART:${f(st)}\nDTEND:${f(en)}\nSUMMARY:Travail ${p.s}-${p.e}\n${al}\nEND:VEVENT`}).join('\n');
+ if(!ev){$('r_msg').textContent='Aucun service à venir dans ton planning.';return}
+ const txt=('BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//mes-heures//FR\n'+ev+'\nEND:VCALENDAR').replace(/\n/g,'\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download='planning.ics';a.click();
+ $('r_msg').textContent='Fichier créé : ouvre-le pour l’ajouter à ton calendrier avec tous tes rappels (marche sur le site hébergé, pas dans l’aperçu Claude).'}
+
+/* Contrats */
+function addC(){const c={from:$('k_m').value,type:$('k_t').value,wk:+$('k_w').value,rate:+$('k_r').value};
+ if(!c.from||!c.rate||(c.type!=='plein'&&!c.wk)){$('kmsg').textContent='Renseigne le mois, le taux horaire et les heures par semaine.';return}
+ S.contracts=S.contracts.filter(x=>x.from!==c.from);S.contracts.push(c);S.contracts.sort((a,b)=>a.from<b.from?1:-1);save();$('kmsg').textContent='Contrat enregistré.';listC();tot()}
+function delC(f){S.contracts=S.contracts.filter(x=>x.from!==f);save();listC();tot()}
+function listC(){$('contrats').innerHTML=S.contracts.map(c=>`<div class="card sl"><div><b>Dès ${c.from}</b><div class="mu">${c.type==='plein'?'Temps plein 35 h':'Temps partiel '+c.wk+' h/sem'} · ${eur(c.rate)}/h brut<br>≈ ${hh((c.type==='plein'?35:c.wk)*52/12*60)} par mois</div></div><button onclick="delC('${c.from}')">✕</button></div>`).join('')||'<div class="mu">Aucun contrat pour l’instant.</div>'}
+
+/* Lecture PDF */
+$('pdf').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;const msg=$('pdfmsg');msg.textContent='Lecture en cours…';
+ try{
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+  for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();t+=c.items.map(x=>x.str).join(' ')+' '}
+  const num=s=>parseFloat(s.replace(/\s/g,'').replace(',','.')),N='([0-9][0-9\\s]*[,.][0-9]{2})';
+  const n=t.match(new RegExp('net\\s+(?:à|a)\\s+payer[^0-9]{0,40}'+N,'i')),b=t.match(new RegExp('salaire\\s+brut[^0-9]{0,30}'+N,'i'));
+  const h=t.match(new RegExp('(?:heures?\\s+(?:travaill[ée]es|pay[ée]es|normales)|total\\s+heures)[^0-9]{0,30}'+N,'i'))||t.match(new RegExp('\\b'+N+'\\s*h\\b','i'));
+  if(n)$('f_n').value=num(n[1]);if(b)$('f_b').value=num(b[1]);if(h)$('f_h').value=num(h[1]);
+  msg.textContent=(n||b||h)?'Valeurs lues : vérifie-les puis enregistre.':'Rien reconnu automatiquement : saisis les valeurs à la main.';
+ }catch(err){msg.textContent='Lecture impossible : saisis les valeurs à la main.'}
+};
+tick();ui();render();listC();if(!S.contracts.length&&!Object.keys(S.days).length)tab(4);listR();
+</script>
+<script>
+/* v3 : grades, tranches multiples, Open/Close/Swing, rappels séparés */
+S.types=S.types||{O:{s:'07:45',e:'15:45',p:60},C:{s:'',e:'',p:60},S:{s:'',e:'',p:60}};S.grade=S.grade||'';
+$('p6').appendChild($('rcard'));
+const TN={O:'Open',C:'Close',S:'Swing',R:'Repos'};
+const lead=()=>S.grade==='leader'||S.grade==='manager';
+const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function slots(d){if(!d)return[];const a=d.s&&d.e?[{s:d.s,e:d.e,p:d.p}]:[];return a.concat((d.x||[]).filter(x=>x.s&&x.e))}
+function slotMins(x){const s=span(x);return s?Math.max(0,s-(+x.p||0)):0}
+function mins(d){return slots(d).reduce((t,x)=>t+slotMins(x),0)}
+function planSlots(k){const p=S.plan[k];if(!p)return[];const t=p.t&&p.t!=='R'?S.types[p.t]:null;
+ const a=t&&t.s&&t.e?[{s:t.s,e:t.e,p:t.p}]:(p.s&&p.e?[{s:p.s,e:p.e,p:p.p}]:[]);return a.concat((p.x||[]).filter(x=>x.s&&x.e))}
+/* Analyse (toutes tranches) */
+function analyse(mo){const[y,m]=mo.split('-').map(Number),r={nuit:0,dim:0,fer:0,h25:0,h50:0,c1:0,c2:0,tot:0,pct:0};
+ Object.entries(S.days).filter(([k])=>k.startsWith(mo)).forEach(([k,d0])=>slots(d0).forEach(d=>{
+  const sp=span(d),w=slotMins(d);if(!w)return;const ratio=w/sp,[sh,sm]=d.s.split(':').map(Number),st=new Date(y,m-1,+k.slice(8),sh,sm);
+  for(let i=0;i<sp;i++){const t=new Date(st.getTime()+i*60000);let p=0;
+   const H=t.getHours(),na=+S.cfg.ns,nb=+S.cfg.ne;if(S.cfg.nuit>0&&(na>nb?(H>=na||H<nb):(H>=na&&H<nb))){r.nuit+=ratio;p=Math.max(p,S.cfg.nuit)}
+   if(t.getDay()===0&&S.cfg.dim>0){r.dim+=ratio;p=Math.max(p,S.cfg.dim)}
+   const fk=t.getMonth()+'-'+t.getDate();if(feries(t.getFullYear()).has(fk)){const pc=fk==='4-1'?S.cfg.fer:S.cfg.ferO;if(pc>0){r.fer+=ratio;p=Math.max(p,pc)}}
+   r.pct+=p*ratio}
+  r.tot+=w}));
+ const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
+  if(c.type==='plein'){r.h25=Math.min(ex,8*52/12*60);r.h50=ex-r.h25;r.pct+=r.h25*S.cfg.h25+r.h50*S.cfg.h50}
+  else{r.c1=Math.min(ex,M*.1);r.c2=ex-r.c1;r.pct+=r.c1*S.cfg.c1+r.c2*S.cfg.c2}}
+ return r}
+/* Pointage */
+function punch(){const now=new Date();
+ if(!S.punch){S.punch={t:now.getTime()};$('pmsg').textContent='Arrivée pointée à '+hm(now)+'.'}
+ else{const st=new Date(S.punch.t),k=dkey(st),x={s:hm(st),e:hm(now),p:+$('pp').value||0},d=S.days[k];
+  if(d&&d.s&&d.e)(d.x=d.x||[]).push(x);else S.days[k]=Object.assign(d||{},x);
+  S.punch=null;$('pp').value='';$('pmsg').textContent='Départ pointé à '+hm(now)+'. Si tu repointes aujourd’hui, une nouvelle tranche sera ajoutée.'}
+ save();ui();render()}
+function ui(){const on=!!S.punch,b=$('pb');b.textContent=on?'DÉPOINTER':'POINTER';b.classList.toggle('out',on);
+ $('cancel').classList.toggle('hide',!on);$('pauseBox').classList.toggle('hide',!on);
+ const k=dkey(new Date()),d=S.days[k],pl=planSlots(k);
+ if(on&&!$('pp').value){const q=planSlots(dkey(new Date(S.punch.t)))[0];if(q&&q.p)$('pp').value=q.p}
+ $('today').textContent=(on?'En cours depuis '+hm(new Date(S.punch.t)):(slots(d).length?slots(d).map(x=>`${x.s}→${x.e}${x.p?' (pause '+x.p+' min)':''}`).join(' / ')+' : '+hh(mins(d)):'Aucun horaire enregistré.'))+(pl.length?' · Prévu : '+pl.map(x=>x.s+'→'+x.e).join(' / '):'')}
+/* Heures : plusieurs tranches par jour */
+function render(){const mo=$('mois').value;if(!mo)return;const[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate(),tk=dkey(new Date());let h='';
+ const row=(k,i,x)=>`<div class="g3" style="margin-top:6px"><div><label>Début</label><input type="time" value="${x.s||''}" onchange="setS('${k}',${i},'s',this.value)"></div><div><label>Fin</label><input type="time" value="${x.e||''}" onchange="setS('${k}',${i},'e',this.value)"></div><div><label>Pause (min)</label><input type="number" inputmode="numeric" min="0" value="${x.p||''}" placeholder="0" onchange="setS('${k}',${i},'p',this.value)"></div></div>`;
+ for(let i=1;i<=n;i++){const k=mo+'-'+p2(i),dt0=new Date(y,m-1,i),d=S.days[k]||{},xs=d.x||[];
+  h+=`<div class="day ${[0,6].includes(dt0.getDay())?'we':''} ${k===tk?'td':''}"><div class="dh"><span>${JN[dt0.getDay()]} ${i}</span><span id="d${k}">${mins(d)?hh(mins(d)):'–'}</span></div>${row(k,-1,d)}${xs.map((x,j)=>row(k,j,x)+`<button class="btn s" style="margin-top:4px;padding:6px" onclick="delS('${k}',${j})">Retirer cette tranche</button>`).join('')}<button class="btn s" style="padding:8px" onclick="addS('${k}')">+ Ajouter une tranche</button></div>`}
+ $('jours').innerHTML=h;tot()}
+function setS(k,i,f,v){const d=S.days[k]=S.days[k]||{};if(i<0)d[f]=v;else d.x[i][f]=v;save();const e=$('d'+k);if(e)e.textContent=mins(d)?hh(mins(d)):'–';tot();ui()}
+function addS(k){const d=S.days[k]=S.days[k]||{};(d.x=d.x||[]).push({s:'',e:'',p:0});save();render()}
+function delS(k,j){S.days[k].x.splice(j,1);save();render();ui()}
+/* Planning leader / manager */
+function pl(k){return S.plan[k]=S.plan[k]||{}}
+function lgrid(){const L=lead();$('lcard').classList.toggle('hide',!L);$('icard').classList.toggle('hide',L);if(!L)return;
+ const mo=$('pm').value;if(!mo)return;const[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate();let h='';
+ for(let i=1;i<=n;i++){const k=mo+'-'+p2(i),dd=new Date(y,m-1,i),p=S.plan[k]||{},ty=p.t||'',tt=S.types[ty],xs=p.x||[];
+  h+=`<div class="day ${[0,6].includes(dd.getDay())?'we':''}"><div class="dh"><span>${JN[dd.getDay()]} ${i}</span><select style="width:auto" onchange="setT('${k}',this.value)"><option value="">—</option>${['O','C','S','R'].map(t=>`<option value="${t}" ${ty===t?'selected':''}>${TN[t]}</option>`).join('')}</select></div>`+
+  (tt?`<div class="mu">${tt.s&&tt.e?tt.s+' → '+tt.e+(tt.p?' · pause '+tt.p+' min':''):'Horaires à définir dans Profil'}</div>`:'')+
+  xs.map((x,j)=>`<div class="g3" style="margin-top:6px"><input type="time" value="${x.s||''}" onchange="setRf('${k}',${j},'s',this.value)"><input type="time" value="${x.e||''}" onchange="setRf('${k}',${j},'e',this.value)"><button class="btn s" style="margin:0" onclick="delRf('${k}',${j})">✕</button></div>`).join('')+
+  `<button class="btn s" style="padding:8px" onclick="addRf('${k}')">+ Renfort / appel</button></div>`}
+ $('lgrid').innerHTML=h}
+function setT(k,v){const p=pl(k);if(v)p.t=v;else delete p.t;save();lgrid();listP()}
+function addRf(k){(pl(k).x=pl(k).x||[]).push({s:'',e:'',p:0});save();lgrid()}
+function setRf(k,j,f,v){pl(k).x[j][f]=v;save();listP()}
+function delRf(k,j){pl(k).x.splice(j,1);save();lgrid();listP()}
+function fillM(){const t=$('pm_t').value,mo=$('pm').value;if(!mo)return;const[y,m]=mo.split('-').map(Number);for(let i=1;i<=new Date(y,m,0).getDate();i++){const p=pl(mo+'-'+p2(i));if(!p.t)p.t=t}save();lgrid();listP()}
+function listP(){const t=dkey(new Date());$('plist').innerHTML=Object.keys(S.plan).filter(k=>k>=t).sort().map(k=>{const p=S.plan[k],sl=planSlots(k);if(!sl.length&&p.t!=='R')return'';
+ return `<div class="sl day"><span>${k.slice(8)}/${k.slice(5,7)} · ${p.t?'<b>'+TN[p.t]+'</b> ':''}${sl.map(x=>x.s+' → '+x.e).join(' / ')||'Repos'}</span><button onclick="delP('${k}')">✕</button></div>`}).join('')||'<div class="mu">Aucun service à venir.</div>'}
+function delP(k){delete S.plan[k];save();listP();lgrid()}
+function copyPlan(){let n=0;Object.keys(S.plan).forEach(k=>{const sl=planSlots(k);if(sl.length&&!slots(S.days[k]).length){S.days[k]={s:sl[0].s,e:sl[0].e,p:sl[0].p||0,x:sl.slice(1)};n++}});save();$('pl_msg').textContent=n+' jour(s) copié(s) dans tes heures (pause à ajuster si besoin).';render();ui()}
+/* Lecture du planning (plusieurs tranches, filtre par prénom) */
+function parsePlan(t){const o={},n=new Date(),nm=norm($('pl_n').value);
+ t.split(/\n+/).forEach(l=>{if(nm&&!norm(l).includes(nm))return;let d,m,y=0;const L2=l.replace(/\d{1,2}\s*[hH:]\s*(\d{2})?/g,' '),a=L2.match(/(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?/);
+  if(a){d=+a[1];m=+a[2];if(a[3])y=+a[3]<100?2000+ +a[3]:+a[3]}
+  else{const b=norm(L2).match(/(\d{1,2})\s*(janv|fevr|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)/);if(b){d=+b[1];m=MO.indexOf(b[2])+1}}
+  if(!d||!m||m>12||d>31)return;
+  const tm=[...(a?l.replace(a[0],''):l).matchAll(/(\d{1,2})\s*[hH:]\s*(\d{2})?/g)],f=x=>p2(+x[1])+':'+p2(+(x[2]||0)),pr=[];
+  for(let i=0;i+1<tm.length;i+=2)pr.push({s:f(tm[i]),e:f(tm[i+1]),p:0});if(!pr.length)return;
+  if(!y){y=n.getFullYear();if(m-1<n.getMonth()-5)y++}
+  const k=y+'-'+p2(m)+'-'+p2(d);if(o[k])(o[k].x=o[k].x||[]).push(...pr);else o[k]={s:pr[0].s,e:pr[0].e,p:0,x:pr.slice(1)}});return o}
+/* Rappels perso */
+function listR(){$('rlist').innerHTML=S.rem.map((r,i)=>`<div class="sl day"><span>${r.min} min ${RL[r.ref]}${r.txt?' · “'+r.txt+'”':''}</span><button onclick="delR(${i})">✕</button></div>`).join('')||'<div class="mu">Aucun rappel.</div>'}
+function addR(){S.rem.push({ref:$('r_ref').value,min:+$('r_min').value||0,txt:$('r_txt').value.trim()});$('r_txt').value='';save();listR()}
+function checkRem(){const n=new Date();[-1,0,1].forEach(o=>{const dd=new Date(n);dd.setDate(n.getDate()+o);const k=dkey(dd);planSlots(k).forEach((p,si)=>{
+  const st=dt(k,p.s);let en=dt(k,p.e);if(en<=st)en.setDate(en.getDate()+1);
+  S.rem.forEach((r,i)=>{let t,msg;
+   if(r.ref==='start'){if(S.punch)return;t=new Date(st-r.min*60000);msg='Ton service commence à '+p.s+(r.min?' (dans '+r.min+' min)':'')+'. Pense à pointer !'}
+   else if(r.ref==='end'){if(!S.punch)return;t=new Date(en-r.min*60000);msg='Ton service finit à '+p.e+(r.min?' (dans '+r.min+' min)':'')+'. Pense à dépointer !'}
+   else{if(!S.punch)return;t=new Date(+en+r.min*60000);msg='Ton service devait finir à '+p.e+' : tu as oublié de dépointer ?'}
+   if(r.txt)msg=r.txt+' — '+msg;
+   const f=k+'|'+si+'|'+i+'|'+r.ref+r.min;if(n>=t&&n-t<3600000&&!S.fired[f]){S.fired[f]=1;save();alarm(msg)}})})})}
+function ics(){const f=d=>d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'T'+p2(d.getHours())+p2(d.getMinutes())+'00',t=dkey(new Date()),ev=[];
+ Object.keys(S.plan).filter(k=>k>=t).sort().forEach(k=>planSlots(k).forEach((p,si)=>{const st=dt(k,p.s);let en=dt(k,p.e);if(en<=st)en.setDate(en.getDate()+1);
+  const al=S.rem.map(r=>`BEGIN:VALARM\nACTION:DISPLAY\nDESCRIPTION:${r.txt||'Rappel travail'}\nTRIGGER${r.ref==='start'?'':';RELATED=END'}:${r.ref==='after'?'':'-'}PT${r.min}M\nEND:VALARM`).join('\n');
+  ev.push(`BEGIN:VEVENT\nUID:${k}-${si}@mes-heures\nDTSTAMP:${f(new Date())}\nDTSTART:${f(st)}\nDTEND:${f(en)}\nSUMMARY:Travail ${p.s}-${p.e}\n${al}\nEND:VEVENT`)}));
+ if(!ev.length){$('r_msg').textContent='Aucun service à venir dans ton planning.';return}
+ const txt=('BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//mes-heures//FR\n'+ev.join('\n')+'\nEND:VCALENDAR').replace(/\n/g,'\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download='planning.ics';a.click();
+ $('r_msg').textContent='Fichier créé : ouvre-le pour l’ajouter à ton calendrier avec tous tes rappels (marche sur le site hébergé, pas dans l’aperçu Claude).'}
+/* Profil, navigation, sauvegarde */
+function pick(g){setGrade(g);tab(4)}
+function setGrade(g){S.grade=g;save();$('wel').classList.add('hide');prof();lgrid()}
+function prof(){$('g_sel').value=S.grade||'equipier';$('tcard').classList.toggle('hide',!lead());
+ $('gnote').textContent=lead()?'Pense à définir tes horaires Open, Close et Swing ci-dessous, puis ton contrat.':'Indique tes heures par semaine dans ton contrat ci-dessous. Tu pourras saisir plusieurs tranches par jour.';
+ $('tfields').innerHTML=['O','C','S'].map(t=>`<div style="margin-top:10px"><b>${TN[t]}</b><div class="g3"><div><label>Début</label><input type="time" value="${S.types[t].s}" onchange="setTy('${t}','s',this.value)"></div><div><label>Fin</label><input type="time" value="${S.types[t].e}" onchange="setTy('${t}','e',this.value)"></div><div><label>Pause (min)</label><input type="number" inputmode="numeric" value="${S.types[t].p}" onchange="setTy('${t}','p',this.value)"></div></div></div>`).join('')}
+function setTy(t,f,v){S.types[t][f]=f==='p'?+v:v;save();listP()}
+function tab(i){[0,1,2,3,4,5,6].forEach(j=>{$('p'+j).classList.toggle('hide',j!==i);$('t'+j).classList.toggle('on',j===i)});window.scrollTo(0,0);
+ if(i==1)render();if(i==2)listF();if(i==3)est();if(i==4){listC();prof()}if(i==5){lgrid();listP()}if(i==6)listR()}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='mes-heures-sauvegarde.json';a.click()}
+function importData(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{Object.assign(S,JSON.parse(t));save();location.reload()}catch(e){$('bk').textContent='Fichier illisible.'}})}
+$('pm').value=cur;if(!S.grade)$('wel').classList.remove('hide');
+prof();lgrid();listR();listP();ui();render();checkRem();setInterval(checkRem,15000);
+</script>
+<script>
+const _tab=tab;tab=function(i){_tab(i);try{$('t'+i).scrollIntoView({inline:'center',block:'nearest'})}catch(e){}};
+</script>
+<style>
+.note{font-size:.85rem;color:var(--mu);margin:4px 0}
+.chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
+.chips button,.seg button,#tp_mode button{border:2px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:12px;font:inherit;font-weight:700;min-height:44px;padding:4px 2px;font-size:.8rem;line-height:1.15}
+.chips button.on,#tp_mode button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#tp_mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.pr{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:8px 0;border-bottom:1px solid var(--bd)}
+.pr.me{background:color-mix(in srgb,var(--or) 18%,transparent);border-radius:10px;padding:8px}
+.pr span{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.pr i{font-style:normal;background:var(--bg);border-radius:8px;padding:2px 8px;font-size:.85rem;white-space:nowrap}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.seg button{min-height:48px;font-size:.9rem}
+.seg button.O.on{background:#ff8732;border-color:#ff8732;color:#502314}
+.seg button.C.on{background:#5b3a8c;border-color:#5b3a8c;color:#fff}
+.seg button.S.on{background:#2e7d32;border-color:#2e7d32;color:#fff}
+.seg button.R.on{background:#8a6a5a;border-color:#8a6a5a;color:#fff}
+</style>
+<script>
+/* v4 : planning d'équipe lisible (PDF) + saisie par boutons pour leaders/managers */
+S.sched=S.sched||{};S.me=S.me||'';
+const V={wk:'',mode:S.me?'pers':'day',d:0,who:S.me,edT:false};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tcase=s=>s.toLowerCase().replace(/(^|[\s-])(\S)/g,(m,a,b)=>a+b.toUpperCase());
+const tmin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const smin=s=>(tmin(s.e)-tmin(s.s)+1440)%1440;
+
+/* Lecture du PDF en tableau (colonnes = jours, lignes = employés) */
+async function readPdfItems(f){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pages=[];
+ for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();pages.push(c.items.map(x=>({str:x.str,x:x.transform[4],y:x.transform[5]})))}return pages}
+function parseSched(pages){
+ let y0=0,m0=0,days=null,emps=[],cur=null,done=false;const HD=/(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\s+(\d{2})\/(\d{2})/g,xAt=(pos,i)=>{let x=0;pos.forEach(p=>{if(p[0]<=i)x=p[1]});return x};
+ for(const items of pages){
+  const T=items.map(i=>i.str).join(' ').match(/(\d{2})\/(\d{2})\/(\d{4})\s+au/);if(T&&!y0){m0=+T[2];y0=+T[3]}
+  if(!y0){y0=new Date().getFullYear();m0=1}
+  const rows=[];items.filter(i=>i.str.trim()).sort((a,b)=>b.y-a.y||a.x-b.x).forEach(i=>{const r=rows.find(r=>Math.abs(r.y-i.y)<=3);if(r)r.it.push(i);else rows.push({y:i.y,it:[i]})});
+  rows.sort((a,b)=>b.y-a.y);rows.forEach(r=>r.it.sort((a,b)=>a.x-b.x));
+  let xs=null;
+  for(const r of rows){
+   const txt=r.it.map(i=>i.str).join(' ');
+   if(!xs){let s='',pos=[];r.it.forEach(i=>{pos.push([s.length,i.x]);s+=i.str+' '});
+    const hs=[...s.matchAll(HD)];
+    if(hs.length>=5){xs=hs.map(h=>xAt(pos,h.index));const pc=s.indexOf('Plan/Contr');xs.push(pc>=0?xAt(pos,pc):xs[xs.length-1]+90);
+     if(!days)days=hs.map(h=>{const d=+h[2],m=+h[3];return{k:(y0+(m<m0?1:0))+'-'+p2(m)+'-'+p2(d),l:h[1]+' '+h[2]+'/'+h[3]}})}
+    continue}
+   if(/Imprim|Signe de pause|Temps de pause/.test(txt))continue;
+   const nm=[],cells=Array.from({length:xs.length},()=>[]);
+   r.it.forEach(i=>{let c=-1;xs.forEach((x,j)=>{if(i.x>=x-4)c=j});(c<0?nm:cells[c]).push(i.str)});
+   const name=nm.join(' ').trim();
+   if(/^Total/i.test(name)){done=true;break}
+   if(name){if(!cur||cur.ok){cur={n:'',ok:false,c:Array.from({length:xs.length},()=>[])};emps.push(cur)}cur.n+=(cur.n?' ':'')+name;if(/\(\d+\)\s*$/.test(cur.n))cur.ok=true}
+   if(cur)cells.forEach((c,j)=>{if(c.length)cur.c[j].push(c.join(' '))})}
+  if(done)break}
+ if(!days)return{days:null,emps:[]};
+ return{days,emps:emps.filter(e=>e.n&&e.ok).map(e=>{const m=e.n.match(/^(.*?)\s*\((\d+)\)\s*$/),nm=tcase(m[1]);
+  const cells=days.map((d,j)=>{const t=e.c[j].join(' '),sl=[...t.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)].map(a=>({s:p2(+a[1])+':'+a[2],e:p2(+a[3])+':'+a[4]})),h=t.match(/\((\d+):(\d{2})\)/);
+   return /cong/i.test(t)?{t:'CP',m:h?+h[1]*60+ +h[2]:0}:sl.length?{t:'W',sl}:/repos/i.test(t)?{t:'R'}:{t:''}});
+  const pm=e.c[days.length].join(' ').match(/(\d+:\d{2})\s*\/\s*(\d+:\d{2})/),raw=cells.reduce((t,c)=>t+(c.sl||[]).reduce((u,x)=>u+smin(x),0)+(c.m||0),0);
+  return{k:m[2],n:nm,cells,plan:pm?pm[1]:'',ctr:pm?pm[2]:'',bad:pm?Math.abs(tmin(pm[1])-raw)>1:false}})}}
+$('pl_f').classList.add('hide');
+document.querySelector('#p5').insertAdjacentHTML('afterbegin',`<div class="card" id="tpcard"><b>Planning de l’équipe</b>
+<input type="file" id="tp_f" accept="application/pdf" style="margin-top:8px">
+<div class="note" id="tp_msg">Importe le PDF « Planning employé(e)s » de la semaine : il est remis en forme lisible.</div>
+<div id="tp_body" class="hide"><select id="tp_wk" onchange="V.wk=this.value;tview()" style="margin-top:8px"></select><div id="tp_mode"></div><div id="tp_v"></div></div></div>`);
+$('tp_f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('tp_msg').textContent='Lecture du PDF…';
+ try{const r=parseSched(await readPdfItems(f));if(!r.emps.length)throw 0;S.sched[r.days[0].k]=r;V.wk=r.days[0].k;save();const b=r.emps.filter(x=>x.bad).length;
+  $('tp_msg').textContent=r.emps.length+' employés lus, semaine du '+r.days[0].l+'.'+(b?' ⚠ '+b+' ligne(s) dont le total ne correspond pas au PDF : à vérifier.':'');tview()}
+ catch(err){$('tp_msg').textContent='Ce PDF n’a pas le format attendu (tableau avec une ligne par employé).'}};
+const tpl=c=>c.t==='W'?c.sl.map(s=>`<i>${s.s} – ${s.e}</i>`).join(''):c.t==='CP'?`<i>Congés payés${c.m?' ('+hh(c.m)+')':''}</i>`:c.t==='R'?'<i>Repos</i>':'–';
+function tview(){const ks=Object.keys(S.sched).sort();$('tp_body').classList.toggle('hide',!ks.length);if(!ks.length)return;
+ if(!S.sched[V.wk])V.wk=ks[ks.length-1];const W=S.sched[V.wk];
+ $('tp_wk').innerHTML=ks.map(k=>`<option value="${k}" ${k===V.wk?'selected':''}>Semaine du ${S.sched[k].days[0].l} au ${S.sched[k].days[6].l}</option>`).join('');
+ $('tp_mode').innerHTML=[['day','Par jour'],['pers','Par personne']].map(([m,l])=>`<button class="${V.mode===m?'on':''}" onclick="V.mode='${m}';tview()">${l}</button>`).join('');
+ let h='';
+ if(V.mode==='day'){h=`<div class="chips">${W.days.map((d,i)=>`<button class="${V.d===i?'on':''}" onclick="V.d=${i};tview()">${d.l.replace(' ','<br>')}</button>`).join('')}</div>`;
+  const on=W.emps.filter(e=>e.cells[V.d].t==='W').sort((a,b)=>a.cells[V.d].sl[0].s<b.cells[V.d].sl[0].s?-1:1),tot=on.reduce((t,e)=>t+e.cells[V.d].sl.reduce((u,s)=>u+smin(s),0),0),off=W.emps.filter(e=>e.cells[V.d].t!=='W');
+  h+=`<div class="note"><b>${on.length} personne(s) · ${hh(tot)}</b></div>`+on.map(e=>`<div class="pr ${e.k===S.me?'me':''}"><b>${esc(e.n)}</b><span>${tpl(e.cells[V.d])}</span></div>`).join('')+(off.length?`<div class="note" style="margin-top:8px">Repos / congés : ${off.map(e=>esc(e.n)).join(', ')}</div>`:'')}
+ else{const e=W.emps.find(x=>x.k===V.who);
+  h=`<select onchange="V.who=this.value;tview()"><option value="">Choisis un nom</option>${W.emps.map(x=>`<option value="${esc(x.k)}" ${x.k===V.who?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`;
+  if(e)h+=`<div style="margin-top:8px">${W.days.map((d,i)=>`<div class="pr"><b>${d.l}</b><span>${tpl(e.cells[i])}</span></div>`).join('')}</div><div class="note"><b>Total ${e.plan||'–'}</b> / contrat ${e.ctr||'–'}${e.bad?' · ⚠ à vérifier':''}</div>`+(lead()?`<button class="btn s" onclick="S.me=V.who;save();tview()">C’est moi (surligner)</button>`:`<button class="btn" onclick="impMe()">C’est moi : ajouter à mes services</button>`)}
+ $('tp_v').innerHTML=h}
+function impMe(){const W=S.sched[V.wk],e=W&&W.emps.find(x=>x.k===V.who);if(!e)return;S.me=e.k;let n=0;
+ W.days.forEach((d,i)=>{const c=e.cells[i];if(c.t==='W'){S.plan[d.k]={s:c.sl[0].s,e:c.sl[0].e,p:0,x:c.sl.slice(1).map(x=>({s:x.s,e:x.e,p:0}))};n++}else delete S.plan[d.k]});
+ save();$('tp_msg').textContent=n+' jour(s) ajouté(s) à tes services à venir (pause à ajuster au pointage).';listP();tview()}
+
+/* Leaders / managers : horaires saisis une fois, puis simples boutons */
+const typesOk=()=>['O','C','S'].every(t=>S.types[t].s&&S.types[t].e);
+document.querySelector('#lcard b').insertAdjacentHTML('afterend','<div id="lsetup"></div>');
+function doneT(){if(!typesOk()){$('ls_msg').textContent='Renseigne début et fin pour Open, Close et Swing.';return}V.edT=false;lgrid()}
+function lgrid(){const L=lead();$('lcard').classList.toggle('hide',!L);$('icard').classList.toggle('hide',L);if(!L)return;
+ const mo=$('pm').value;if(!mo)return;const[y,m]=mo.split('-').map(Number),n=new Date(y,m,0).getDate();
+ $('lsetup').innerHTML=(!typesOk()||V.edT)?`<div class="note"><b>À faire une seule fois</b> : tes horaires d’opérateur.</div>`+['O','C','S'].map(t=>`<div style="margin-top:10px"><b>${TN[t]}</b><div class="g3"><div><label>Début</label><input type="time" value="${S.types[t].s}" onchange="setTy('${t}','s',this.value)"></div><div><label>Fin</label><input type="time" value="${S.types[t].e}" onchange="setTy('${t}','e',this.value)"></div><div><label>Pause (min)</label><input type="number" inputmode="numeric" value="${S.types[t].p}" onchange="setTy('${t}','p',this.value)"></div></div></div>`).join('')+`<button class="btn" onclick="doneT()">Valider mes horaires</button><div class="note" id="ls_msg"></div>`
+  :`<div class="note">${['O','C','S'].map(t=>'<b>'+TN[t]+'</b> '+S.types[t].s+'–'+S.types[t].e).join(' · ')}</div><button class="btn s" style="margin-top:4px" onclick="V.edT=true;lgrid()">Modifier mes horaires</button>`;
+ let h='';
+ for(let i=1;i<=n;i++){const k=mo+'-'+p2(i),dd=new Date(y,m-1,i),p=S.plan[k]||{},ty=p.t||'',tt=S.types[ty],xs=p.x||[];
+  h+=`<div class="day ${[0,6].includes(dd.getDay())?'we':''}"><div class="dh"><span>${JN[dd.getDay()]} ${i}</span></div><div class="seg">${['O','C','S','R'].map(t=>`<button class="${t} ${ty===t?'on':''}" onclick="setT('${k}','${ty===t?'':t}')">${TN[t]}</button>`).join('')}</div>`+
+  (tt&&tt.s&&tt.e?`<div class="note">${tt.s} → ${tt.e}${tt.p?' · pause '+tt.p+' min':''}</div>`:'')+
+  xs.map((x,j)=>`<div class="g3" style="margin-top:6px"><input type="time" value="${x.s||''}" onchange="setRf('${k}',${j},'s',this.value)"><input type="time" value="${x.e||''}" onchange="setRf('${k}',${j},'e',this.value)"><button class="btn s" style="margin:0" onclick="delRf('${k}',${j})">✕</button></div>`).join('')+
+  `<button class="btn s" style="padding:8px" onclick="addRf('${k}')">+ Renfort / appel</button></div>`}
+ $('lgrid').innerHTML=h}
+function pick(g){setGrade(g);tab(g==='equipier'?4:5)}
+const _t5=tab;tab=function(i){_t5(i);if(i==5)tview()};
+tview();lgrid();
+</script>
+<script>
+/* v5 : réveil Android, installation sur l'écran d'accueil */
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const isAnd=/Android/i.test(navigator.userAgent),isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+document.querySelector('#p6').insertAdjacentHTML('beforeend',`<div class="card" id="wcard"><b>Réveil du téléphone</b><div class="note" id="w_note"></div><label style="margin-top:8px">Réveil … minutes avant le début du service</label><input type="number" inputmode="numeric" id="w_min"><div id="w_list" style="margin-top:8px"></div></div>`);
+$('w_min').value=S.wmin==null?60:S.wmin;$('w_min').onchange=()=>{S.wmin=+$('w_min').value||0;save();wlist()};
+function wlist(){const n=new Date(),mn=+$('w_min').value||0,hm2=a=>p2(a.getHours())+':'+p2(a.getMinutes());let h='';
+ $('w_note').textContent=isAnd?'Appuie sur un bouton : l’appli Horloge s’ouvre avec le réveil prêt. Android ne crée que des réveils pour les prochaines 24 h : ouvre cette page la veille.':isIOS?'Un site ne peut pas créer de réveil sur iPhone. Utilise « Exporter vers mon calendrier » plus haut : chaque service arrive avec ses alertes.':'Cette fonction marche depuis un téléphone Android. Sur ordinateur, utilise l’export calendrier.';
+ if(!isAnd){$('w_list').innerHTML='';return}
+ for(let o=0;o<7;o++){const d=new Date(n);d.setDate(n.getDate()+o);const k=dkey(d),sl=planSlots(k);if(!sl.length)continue;
+  const f=sl.map(x=>x.s).sort()[0],st=dt(k,f),a=new Date(st-mn*60000);if(a<=n)continue;
+  const url='intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR='+a.getHours()+';i.android.intent.extra.alarm.MINUTES='+a.getMinutes()+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent('Travail '+f)+';end';
+  h+=`<div class="day"><b>${JN[st.getDay()]} ${k.slice(8)}/${k.slice(5,7)}</b> · début ${f}`+(a-n<86400000?`<a class="btn" style="display:block;text-decoration:none;text-align:center" href="${url}">⏰ Réveil à ${hm2(a)}</a>`:`<div class="note">Réveil à ${hm2(a)} : disponible la veille</div>`)+'</div>'}
+ $('w_list').innerHTML=h||'<div class="note">Aucun service à venir dans ton planning.</div>'}
+const _t6=tab;tab=function(i){_t6(i);if(i==6)wlist()};
+wlist();
+</script>
+</body>
+</html>
