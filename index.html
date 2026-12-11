@@ -253,7 +253,7 @@ const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const hh=m=>Math.floor(m/60)+'h'+p2(Math.round(m%60));
 function span(d){if(!d||!d.s||!d.e)return 0;const[a,b]=d.s.split(':'),[c,e]=d.e.split(':');let m=(+c*60+ +e)-(+a*60+ +b);if(m<0)m+=1440;return m}
 function mins(d){const s=span(d);return s?Math.max(0,s-(+d.p||0)):0}
-function monthMins(mo){return Object.entries(S.days).filter(([k])=>k.startsWith(mo)).reduce((t,[,d])=>t+mins(d),0)}
+function monthMins(mo){return Object.entries(S.days).filter(([k])=>k.startsWith(mo)).reduce((t,[,d])=>t+mins(d),0)+otMins(mo)}
 
 /* Pointage */
 function punch(){
@@ -294,7 +294,7 @@ function analyse(mo){
    const fk=t.getMonth()+'-'+t.getDate();if(feries(t.getFullYear()).has(fk)){const pc=fk==='4-1'?S.cfg.fer:S.cfg.ferO;if(pc>0){r.fer+=ratio;p=Math.max(p,pc)}}
    r.pct+=p*ratio}
   r.tot+=w});
- const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
+ r.tot+=otMins(mo);const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
   if(c.type==='plein'){r.h25=Math.min(ex,8*52/12*60);r.h50=ex-r.h25;r.pct+=r.h25*S.cfg.h25+r.h50*S.cfg.h50}
   else{r.c1=Math.min(ex,M*.1);r.c2=ex-r.c1;r.pct+=r.c1*S.cfg.c1+r.c2*S.cfg.c2}}
  return r}
@@ -441,7 +441,7 @@ function analyse(mo){const[y,m]=mo.split('-').map(Number),r={nuit:0,dim:0,fer:0,
    const fk=t.getMonth()+'-'+t.getDate();if(feries(t.getFullYear()).has(fk)){const pc=fk==='4-1'?S.cfg.fer:S.cfg.ferO;if(pc>0){r.fer+=ratio;p=Math.max(p,pc)}}
    r.pct+=p*ratio}
   r.tot+=w}));
- const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
+ r.tot+=otMins(mo);const c=contractFor(mo);if(c&&r.tot){const M=(c.type==='plein'?35:+c.wk||0)*52/12*60,ex=Math.max(0,r.tot-M);
   if(c.type==='plein'){r.h25=Math.min(ex,8*52/12*60);r.h50=ex-r.h25;r.pct+=r.h25*S.cfg.h25+r.h50*S.cfg.h50}
   else{r.c1=Math.min(ex,M*.1);r.c2=ex-r.c1;r.pct+=r.c1*S.cfg.c1+r.c2*S.cfg.c2}}
  return r}
@@ -610,7 +610,7 @@ function tview(){const ks=Object.keys(S.sched).sort();$('tp_body').classList.tog
   h+=`<div class="note"><b>${on.length} personne(s) · ${hh(tot)}</b></div>`+on.map(e=>`<div class="pr ${e.k===S.me?'me':''}"><b>${esc(e.n)}</b><span>${tpl(e.cells[V.d])}</span></div>`).join('')+(off.length?`<div class="note" style="margin-top:8px">Repos / congés : ${off.map(e=>esc(e.n)).join(', ')}</div>`:'')}
  else{const e=W.emps.find(x=>x.k===V.who);
   h=`<select onchange="V.who=this.value;tview()"><option value="">Choisis un nom</option>${W.emps.map(x=>`<option value="${esc(x.k)}" ${x.k===V.who?'selected':''}>${esc(x.n)}</option>`).join('')}</select>`;
-  if(e)h+=`<div style="margin-top:8px">${W.days.map((d,i)=>`<div class="pr"><b>${d.l}</b><span>${tpl(e.cells[i])}</span></div>`).join('')}</div><div class="note"><b>Total ${e.plan||'–'}</b> / contrat ${e.ctr||'–'}${e.bad?' · ⚠ à vérifier':''}</div>`+(lead()?`<button class="btn s" onclick="S.me=V.who;save();tview()">C’est moi (surligner)</button>`:`<button class="btn" onclick="impMe()">C’est moi : ajouter à mes services</button>`)}
+  if(e)h+=`<div style="margin-top:8px">${W.days.map((d,i)=>`<div class="pr"><b>${d.l}</b><span>${tpl(e.cells[i])}</span></div>`).join('')}</div><div class="note"><b>Total ${e.plan||'–'}</b> / contrat ${e.ctr||'–'}${e.bad?' · ⚠ à vérifier':''}</div>`+(lead()?`<button class="btn s" onclick="setMe()">C’est moi (surligner)</button>`:`<button class="btn" onclick="impMe()">C’est moi : ajouter à mes services</button>`)}
  $('tp_v').innerHTML=h}
 function impMe(){const W=S.sched[V.wk],e=W&&W.emps.find(x=>x.k===V.who);if(!e)return;S.me=e.k;let n=0;
  W.days.forEach((d,i)=>{const c=e.cells[i];if(c.t==='W'){S.plan[d.k]={s:c.sl[0].s,e:c.sl[0].e,p:0,x:c.sl.slice(1).map(x=>({s:x.s,e:x.e,p:0}))};n++}else delete S.plan[d.k]});
@@ -651,6 +651,71 @@ function wlist(){const n=new Date(),mn=+$('w_min').value||0,hm2=a=>p2(a.getHours
  $('w_list').innerHTML=h||'<div class="note">Aucun service à venir dans ton planning.</div>'}
 const _t6=tab;tab=function(i){_t6(i);if(i==6)wlist()};
 wlist();
+</script>
+<style>
+.fbtn{display:block;text-align:center;cursor:pointer;margin-top:8px;color:#fff;font-size:1rem;font-weight:600}
+.rz .btn{margin-top:6px}
+</style>
+<script>
+/* v6 : heures sup manuelles, compte, réinitialisation, bouton fichier épuré */
+const otMins=mo=>(S.otl||[]).filter(o=>o.k.startsWith(mo)).reduce((t,o)=>t+o.m,0);
+const snap=()=>{try{localStorage.setItem('mh_undo',JSON.stringify(S))}catch(e){}};
+const h256=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mh:'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+function meName(){for(const k in S.sched||{}){const e=S.sched[k].emps.find(x=>x.k===S.me);if(e)return e.n}return S.me||''}
+
+/* 2. Heures supplémentaires ajoutées à la main */
+$('jours').insertAdjacentHTML('beforebegin',`<div class="card" id="otcard"><b>Heures supplémentaires ajoutées à la main</b><div class="g2" style="margin-top:8px"><div><label>Date</label><input type="date" id="ot_d"></div><div><label>Durée (1,5 = 1h30)</label><input type="text" inputmode="decimal" id="ot_h" placeholder="1,5"></div></div><label style="margin-top:8px">Note (facultatif)</label><input type="text" id="ot_n" placeholder="Ex : fermeture tardive"><button class="btn" onclick="addOt()">Ajouter ces heures</button><div class="note" id="ot_msg"></div><div id="ot_l"></div></div>`);
+$('ot_d').value=dkey(new Date());
+function addOt(){const k=$('ot_d').value,h=parseFloat(($('ot_h').value||'').replace(',','.'));if(!k||!(h>0)||h>24){$('ot_msg').textContent='Choisis une date et une durée (ex : 1,5).';return}
+ snap();(S.otl=S.otl||[]).push({k,m:Math.round(h*60),n:$('ot_n').value.trim()});save();$('ot_h').value='';$('ot_n').value='';$('ot_msg').textContent=hh(Math.round(h*60))+' ajoutées au '+k.slice(8)+'/'+k.slice(5,7)+'.';tot();est()}
+function delOt(i){snap();S.otl.splice(i,1);save();tot();est()}
+const _tot=tot;tot=function(){_tot();const mo=$('mois').value,l=(S.otl||[]).map((o,i)=>[o,i]).filter(([o])=>o.k.startsWith(mo)),m=otMins(mo);
+ $('ot_l').innerHTML=(m?`<div class="note">Déjà comptées dans le total du mois : <b>${hh(m)}</b></div>`:'')+l.map(([o,i])=>`<div class="sl"><span>${o.k.slice(8)}/${o.k.slice(5,7)} · <b>${hh(o.m)}</b>${o.n?' · '+esc(o.n):''}</span><button class="btn s" style="width:auto;margin:0;padding:6px 12px" onclick="delOt(${i})">✕</button></div>`).join('')};
+
+/* 3. Compte : identité verrouillable + transfert d'appareil */
+$('p4').querySelector('.card').insertAdjacentHTML('afterend',`<div class="card" id="acard"><b>Mon compte</b><div id="ac_v" style="margin-top:6px"></div><div class="note" id="ac_msg"></div>
+<b style="display:block;margin-top:14px">Passer sur un autre appareil</b><div class="note">Copie ton code de transfert, envoie-le-toi, puis colle-le sur la tablette ou l’autre téléphone. C’est une copie manuelle : les deux appareils ne se mettent pas à jour tout seuls.</div>
+<button class="btn s" onclick="xferOut()">Copier mon code de transfert</button><textarea id="xf" rows="3" placeholder="Colle ici le code reçu" style="margin-top:8px"></textarea><button class="btn" onclick="xferIn()">Importer ce code</button></div>`);
+const acm=t=>$('ac_msg').textContent=t;
+function acv(){$('ac_v').innerHTML=S.lock?`<div>🔒 Compte verrouillé${S.me?' sur <b>'+esc(meName())+'</b>':''}</div><div class="note">Ton identité et ton poste ne se changent plus sans ton code.</div><input type="password" inputmode="numeric" maxlength="4" id="ac_p" placeholder="Code à 4 chiffres"><button class="btn s" onclick="acUnlock()">Déverrouiller</button>`
+ :S.me?`<div>Je suis <b>${esc(meName())}</b></div><label style="margin-top:8px">Choisis un code à 4 chiffres</label><input type="password" inputmode="numeric" maxlength="4" id="ac_p"><button class="btn" onclick="acLock()">Verrouiller mon compte</button>`
+ :'<div class="note">Va dans l’onglet Planning, importe le PDF, choisis ton nom puis appuie sur « C’est moi ». Tu pourras ensuite verrouiller ton compte ici.</div>'}
+function gl(){$('g_sel').disabled=!!S.lock}
+async function acLock(){const p=$('ac_p').value;if(!/^\d{4}$/.test(p)){acm('Le code doit faire 4 chiffres.');return}S.lock=await h256(p);save();acv();gl();acm('Compte verrouillé. Note bien ton code.')}
+async function acUnlock(){if(await h256($('ac_p').value)!==S.lock){acm('Code incorrect.');return}delete S.lock;save();acv();gl();acm('Compte déverrouillé.')}
+function setMe(){if(S.lock&&V.who!==S.me)return;S.me=V.who;save();tview();acv()}
+const _imp=impMe;impMe=function(){if(S.lock&&V.who!==S.me){$('tp_msg').textContent='Compte verrouillé sur '+meName()+'.';return}_imp();acv()};
+const _tv=tview;tview=function(){_tv();if(S.lock&&V.who!==S.me)document.querySelectorAll('#tp_v button.btn').forEach(b=>b.remove())};
+const _sg=setGrade;setGrade=function(g){if(S.lock){$('g_sel').value=S.grade||'equipier';return}_sg(g)};
+const _imd=importData;importData=function(i){if(S.lock){$('bk').textContent='Compte verrouillé : déverrouille-le d’abord.';return}_imd(i)};
+function xferOut(){const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));navigator.clipboard.writeText(c).then(()=>acm('Code copié. Colle-le dans un message pour toi.'),()=>{$('xf').value=c;acm('Copie le code affiché ci-dessous.')})}
+function xferIn(){if(S.lock){acm('Déverrouille d’abord ton compte.');return}try{const d=JSON.parse(decodeURIComponent(escape(atob($('xf').value.trim()))));snap();Object.assign(S,d);save();location.reload()}catch(e){acm('Code illisible : recopie-le en entier.')}}
+
+/* 4. Réinitialisation, tout ou petit à petit */
+$('p4').insertAdjacentHTML('beforeend',`<div class="card rz" id="rzcard"><b>Corriger une erreur</b><div class="note">Chaque action peut être annulée juste après avec « Annuler la dernière action ».</div>
+<label style="margin-top:8px">Un mois d’heures</label><input type="month" id="rz_m"><button class="btn s" onclick="rzMonth()">Effacer les heures de ce mois</button>
+<label style="margin-top:8px">Un seul jour</label><input type="date" id="rz_d"><button class="btn s" onclick="rzDay()">Effacer ce jour</button>
+<button class="btn s" onclick="rzPunch()">Annuler mon pointage en cours</button>
+<button class="btn s" onclick="rzPlan()">Effacer mon planning à venir</button>
+<button class="btn s" onclick="rzTeam()">Effacer les plannings d’équipe importés</button>
+<button class="btn" style="background:#b3261e" onclick="rzAll()">Tout réinitialiser</button>
+<button class="btn s" onclick="undoReset()">↩ Annuler la dernière action</button><div class="note" id="rz_msg"></div></div>`);
+$('rz_m').value=dkey(new Date()).slice(0,7);$('rz_d').value=dkey(new Date());
+const rzm=t=>$('rz_msg').textContent=t;
+function done(t){save();[render,tot,ui,listP,lgrid,tview,est,wlist].forEach(f=>{try{f()}catch(e){}});rzm(t+' (Tu peux annuler ci-dessous.)')}
+function rzMonth(){const mo=$('rz_m').value;if(!mo)return rzm('Choisis un mois.');if(!confirm('Effacer toutes les heures de '+mo+' ?'))return;snap();Object.keys(S.days).filter(k=>k.startsWith(mo)).forEach(k=>delete S.days[k]);S.otl=(S.otl||[]).filter(o=>!o.k.startsWith(mo));done('Heures de '+mo+' effacées.')}
+function rzDay(){const k=$('rz_d').value;if(!k)return rzm('Choisis un jour.');snap();delete S.days[k];S.otl=(S.otl||[]).filter(o=>o.k!==k);done('Jour '+k.slice(8)+'/'+k.slice(5,7)+' effacé.')}
+function rzPunch(){snap();S.punch=null;done('Pointage en cours annulé.')}
+function rzPlan(){if(!confirm('Effacer tout ton planning à venir ?'))return;snap();S.plan={};done('Planning effacé.')}
+function rzTeam(){if(!confirm('Effacer les plannings d’équipe importés ?'))return;snap();S.sched={};done('Plannings d’équipe effacés.')}
+async function rzAll(){if(S.lock){const c=prompt('Compte verrouillé : entre ton code à 4 chiffres');if(c===null||await h256(c)!==S.lock)return rzm('Code incorrect.')}
+ if(!confirm('Tout effacer : heures, planning, rappels, contrats, réglages ?'))return;snap();localStorage.removeItem('mh');location.reload()}
+function undoReset(){const u=localStorage.getItem('mh_undo');if(!u)return rzm('Rien à annuler.');if(S.lock)return rzm('Déverrouille d’abord ton compte.');try{localStorage.setItem('mh',u);location.reload()}catch(e){}}
+
+/* 1. Bouton fichier épuré : seulement « Choisir le fichier » */
+document.querySelectorAll('input[type=file]').forEach(i=>{if(i.classList.contains('hide'))return;const l=document.createElement('label');l.className='btn fbtn';l.textContent='Choisir le fichier';i.before(l);l.appendChild(i);i.style.display='none'});
+const _t4=tab;tab=function(i){_t4(i);if(i==4){acv();gl()}};
+acv();gl();tot();
 </script>
 </body>
 </html>
